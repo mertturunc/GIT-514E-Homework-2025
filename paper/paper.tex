@@ -1,0 +1,517 @@
+\documentclass[lettersize,journal]{IEEEtran}
+\UseRawInputEncoding
+\usepackage{amsmath,amsfonts}
+\usepackage{algorithmic}
+\usepackage{algorithm}
+\usepackage{array}
+\usepackage[caption=false,font=normalsize,labelfont=sf,textfont=sf]{subfig}
+\usepackage{textcomp}
+\usepackage{stfloats}
+\usepackage{url}
+\usepackage{verbatim}
+\usepackage{graphicx}
+\usepackage{cite}
+\usepackage{amssymb}
+\hyphenation{op-tical net-works semi-conduc-tor IEEE-Xplore}
+
+
+\begin{document}
+
+\title{A Review and Practical Analysis of Geostatistical Interpolation Methods}
+
+\author{Mert Turun\c{c},~\IEEEmembership{Graduate Student,~Istanbul Technical University}}
+\maketitle
+
+\begin{abstract}In this paper, two popular spatial interpolation methods—Ordinary Kriging and Inverse Distance Weighting (IDW) are compared in the context of geostatistical analysis of spatial data. For applications in environmental science, —precision agriculture and urban studies— geostatistics is a useful tool for modeling spatial variability; therefore, the accuracy of interpolation techniques is quite important. We investigate the theoretical foundations, presumptions, and computational needs of both methods by means of a review of the literature and a case study with limited data. The study aims to draw attention to the advantages and drawbacks of these approaches and to give researchers an insightful analysis of their fit for particular spatial analysis projects. All code, data, and analysis results are available at: \url{https://github.com/mertturunc/GIT-514E-Homework-2025}. \end{abstract} 
+
+\begin{IEEEkeywords} Geostatistics, Ordinary Kriging, Inverse Distance Weighting, Spatial Interpolation, Spatial Data, Prediction Surfaces. \end{IEEEkeywords}
+
+
+\section{Introduction} \label{introduction}
+\IEEEPARstart{G}{eostatistical} analysis plays an important role in spatial data modeling, offering valuable tools for analyzing and visualizing events across various fields, from environmental monitoring to precision agriculture. This study focuses on two commonly use interpolation techniques: Using observed data, Ordinary Kriging and Inverse Distance Weighting (IDW) are used to estimate values at unsampled areas. Geostatistical analysis plays an important role in spatial data modeling, offering valuable tools for analyzing and visualizing events across various fields, from environmental monitoring to precision agriculture. This paper examines two frequently utilized interpolation techniques: Ordinary Kriging and Inverse Distance Weighting (IDW) are employed to estimate values in unsampled regions using observable data. These approaches differs significantly in their assumptions, computational costs, and effectiveness across many context. This study aims to analyze the theoretical foundations and methodologies of both approaches and apply them to generate and analyze prediction surfaces for a sample dataset. By analyzing these approaches, this paper provide insights into their relevance for spatial analysis in various contexts.
+
+\subsection{Background and Motivation}
+Geostatistical analysis has become indispensable in exploring and modeling
+spatial data variability, finding applications in environmental sciences
+\cite{jumaah_air_2019}, soil fertility studies \cite{abdelrahman_deciphering_2021,
+tuncay_assessment_2016}, and geotechnical investigations
+\cite{daniyal_gis-based_2023}. This approach relies on both deterministic and
+statistical methods to generate accurate prediction surfaces for continuous
+phenomena, particularly when sampling is sparse or observations exhibit
+significant spatial heterogeneity \cite{qiao_comparing_2018}. Among the most
+typical techniques, Ordinary Kriging stands out as a robust geostatistical
+method, often offering reliable outcomes when spatial autocorrelation patterns
+are well-defined. In contrast to Inverse Distance Weighting (IDW), a deterministic
+method, it remains popular for its simplicity and comparatively lower computational
+demand \cite{zhu_spatial_2025,nungula_optimizing_2024}.
+
+Despite the extensive use of both methods, selecting an appropriate interpolation
+approach remains challenging due to variations in data density, geographic
+landscapes, and the underlying phenomena under study. Comparative evaluations in
+the literature highlight differing performance outcomes and precision measures,
+signaling the importance of context-specific experimentation
+\cite{li_review_2011,chaplot_accuracy_2006}. Numerous investigations have
+addressed these discrepancies, focusing on different landforms, environmental
+datasets, and sampling strategies to inform better decision-making processes in
+spatial analysis \cite{alganci_comparing_2017,noauthor_evaluation_2011}. 
+Implementing standardized procedures and using available soil or other
+domain-specific data repositories can further enhance
+the reproducibility and reliability of these comparative studies.
+
+\subsection{Scope and Objectives}
+The primary objective of this work is to review and compare two frequently
+employed spatial interpolation techniques, namely Ordinary Kriging and IDW,
+within the context of geostatistical analysis. Specifically, this study will:
+\begin{enumerate}
+    \item Provide a concise overview of the theoretical underpinnings and
+          assumptions associated with both Ordinary Kriging and IDW.
+    \item Outline data structures and methodologies for spatial interpolation,
+          including semivariogram modeling for Kriging.
+    \item Develop and evaluate a small application to demonstrate how predictive
+          surfaces can be generated and compared.
+    \item Discuss key findings and considerations that guide the choice of
+          interpolation method in different real-world scenarios.
+\end{enumerate}
+
+\subsection{Organization of the Paper}
+The remainder of this paper is structured as follows: 
+Section~\ref{problem} presents the definition of the problem, highlighting the spatial context and use scenarios of geostatistics. 
+Section~\ref{literature} provides a comprehensive review of the literature on both geostatistical and deterministic interpolation methods. 
+Section~\ref{data} describes the data structures, spatial data formats, and preprocessing considerations. 
+Section~\ref{method} details the methodological design, discussing variogram analysis, interpolation steps (Ordinary Kriging and IDW), and validation strategies. 
+Section~\ref{result} illustrates the application of these methods through a case study, followed by the corresponding results and a discussion of findings. 
+Finally, Section~\ref{conclusion} summarizes the key insights, discusses limitations, and proposes directions for future work.
+
+
+\section{Problem Definition} \label{problem}
+
+\subsection{Description of the Spatial Problem}
+Spatial data often exhibit patterns of variability that cannot be fully captured
+through simplistic or uniformly applied methods. In environmental settings, for
+example, air quality indices measured at discrete monitoring stations pose
+challenges when one attempts to generate continuous pollution surfaces
+\cite{jumaah_air_2019}. Similarly, agricultural lands can show significant
+variation in soil attributes (e.g., nutrient levels, pH, or moisture), making it
+difficult to derive a single, universal treatment scheme for an entire field
+\cite{abdelrahman_deciphering_2021, tuncay_assessment_2016}. 
+
+Accurate capture of these spatial nuances is essential for strategic planning,
+resource allocation, and intervention measures. Conventional interpolation
+approaches may overlook subtle local variations or misrepresent the global
+spatial trend. Consequently, robust methods that account for spatial
+autocorrelation—such as geostatistical techniques (Kriging) and deterministic
+approaches (IDW)—have become indispensable for researchers and practitioners
+\cite{li_review_2011}. These methods aim to transform scattered point
+measurements into a continuous predictive surface, enabling decision-makers to
+evaluate environmental or agricultural phenomena at both fine and broad scales
+\cite{chaplot_accuracy_2006, li_spatial_2014}.
+
+\subsection{Use Scenarios of Geostatistics}
+Geostatistical interpolation techniques are utilized across diverse fields where
+spatial heterogeneity plays a prominent role:
+\begin{itemize}
+    \item \textbf{Environmental Monitoring:} Mapping indicators of environmental
+          health (e.g., air pollution or water quality) for better risk
+          assessment and mitigation strategies \cite{jumaah_air_2019}.
+    \item \textbf{Agriculture and Soil Management:} Evaluating and managing soil
+          properties such as fertility, salinity, or moisture to guide planting
+          decisions and optimize yields \cite{abdelrahman_deciphering_2021,
+          nungula_optimizing_2024}.
+    \item \textbf{Geotechnical and Construction Planning:} Estimating
+          sub-surface or material properties (e.g., compaction or stability)
+          helps in designing foundations or excavation strategies
+          \cite{daniyal_gis-based_2023}.
+    \item \textbf{Resource Extraction:} In the mining and petroleum industries,
+          understanding the distribution of valuable minerals or reservoirs
+ requires a precise mapping of the underlying strata
+          \cite{qiao_comparing_2018, tuncay_geostatistical_2018}.
+    \item \textbf{Natural Hazard Assessment:} Predicting the susceptibility of landslides,
+          flood-prone zones, or areas of seismic activity through spatial interpolation
+          guides effective disaster prevention and risk management efforts
+          \cite{yanto_landslide_2022, workneh_comparison_2024}.
+\end{itemize}
+
+In all these scenarios, geostatistics offers a suite of methodologies that can be
+fine-tuned to handle distinct data characteristics, making them especially
+suitable for complex spatial phenomena with heterogeneous distributions
+\cite{chaplot_accuracy_2006, li_spatial_2014}. When paired with modern GIS
+systems, these techniques provide powerful analytical and visualization tools,
+facilitating informed and data-driven decisions in both scientific and practical
+domains. 
+
+
+
+\section{Literature Review} \label{literature}
+\subsection{Foundations of Geostatistical Analysis}
+Geostatistics is a branch of statistics that studies and forecasts the values related to spatiotemporal or spatial phenomena. The data's spatial (and occasionally temporal) coordinates are incorporated into the analyses. A fundamental component of geostatistics is the application of spatial autocovariance structures, typically illustrated by the (semi)variogram or the autocovariogram, which distinguish various forms of spatial variation. \cite{burrough_gis_2001}
+
+\subsection{Ordinary Kriging}
+
+Ordinary Kriging (OK) is a geostatistical interpolation method that assumes a constant but unknown mean over a localized area. It is widely regarded as one of the most flexible and robust interpolation techniques due to its ability to minimize prediction errors while accounting for spatial autocorrelation in the data. The OK model assumes the form:
+
+\begin{equation}
+Z(s) = \mu + \epsilon(s)
+\end{equation}
+
+where $\mu$ represents the unknown constant mean, and $\epsilon(s)$ is the random component that captures the spatial variability. The semivariogram or covariance function is used to model the spatial relationship between sampled points and is critical for determining the weights assigned to neighboring points.
+
+\paragraph{Key Features of Ordinary Kriging:}
+\begin{enumerate}
+    \item \textbf{Unknown Mean Assumption:} Unlike Simple Kriging, which assumes a known global mean, OK assumes the mean is unknown but constant within the local neighborhood. This flexibility allows OK to be applied in a wide range of spatial contexts.
+    \item \textbf{Stationarity and Spatial Dependence:} OK assumes weak stationarity, meaning the mean remains constant locally, and the covariance between points depends only on their separation distance, as modeled by the semivariogram.
+    \item \textbf{Use of Semivariograms:} The semivariogram quantifies the spatial variability by measuring the variance of differences between pairs of points at various distances. This model is crucial for determining the weights in the kriging system.
+    \item \textbf{Trend Removal and Measurement Error Handling:} OK can be adapted to remove trends or incorporate measurement errors, further enhancing its applicability in diverse datasets.
+\end{enumerate}
+
+\paragraph{Applications and Effectiveness:}
+Ordinary Kriging is extensively used in environmental sciences, mining, and agriculture for tasks like rainfall interpolation, soil property mapping, and air quality modeling. For example, Ly et al. (2011) demonstrated the superiority of OK over deterministic methods in interpolating daily rainfall data in Belgium \cite{ly_geostatistical_2011}. Similarly, Yanto et al. (2019) showed its effectiveness in mapping landslide-prone areas in Java, capturing spatial variability more accurately than IDW \cite{yanto_initial_2019}.
+
+Despite its robustness, OK's performance relies on the quality of the semivariogram and the density of the sampled points. Sparse or uneven datasets can reduce prediction accuracy, emphasizing the importance of proper data preparation and analysis \cite{workneh_comparison_2024, noauthor_evaluation_2011}.
+
+
+\subsection{Deterministic Methods with IDW}
+
+Inverse Distance Weighting (IDW) represents a deterministic interpolation technique utilized for estimating values at locations that lack sampling. This method operates on the principle of utilizing the inverse of the distances between unsampled locations and sampled points to derive these estimates. This approach suggests that the impact of a sampled point decreases as the distance from the prediction location increases, hence rendering proximate points more significant in their influence. The surface being interpolated should represent a locationally dependent variable, such as rainfall, soil properties, or purchasing power in retail site analysis \cite{philip_precise_1982, watson_refinement_1985}.
+
+\paragraph{How IDW Works:}
+IDW is a method that computes interpolated values using a linearly weighted combination of sample points. The weights assigned to each sample point are determined based on the inverse of their distances from the point of interpolation. The degree of influence is controlled by the Power parameter ($p$), a positive real number, which determines the significance of nearby points. The general formula for IDW is:
+
+\[
+Z(x) = \frac{\sum_{i=1}^{n} \frac{Z(x_i)}{d_i^p}}{\sum_{i=1}^{n} \frac{1}{d_i^p}}
+\]
+
+where $Z(x)$ is the interpolated value at location $x$, $Z(x_i)$ is the observed value at location $x_i$, $d_i$ is the distance between $x$ and $x_i$, and $p$ is the power parameter.
+
+\paragraph{Controlling the Influence with the Power Parameter:}
+The Power parameter significantly affects the results of IDW interpolation:
+\begin{itemize}
+    \item Higher power values give more weight to the nearest points, creating a detailed surface with less smoothing.
+    \item Lower power values distribute the influence more evenly across the sample points, resulting in a smoother surface.
+    \item A default power value of $p=2$ is commonly used, but an optimal value can be determined by minimizing the mean absolute error.
+\end{itemize}
+Specifying a very high power value (e.g., $p=30$) can lead to questionable results, as the interpolation becomes overly reliant on the nearest point.
+
+\paragraph{Search Radius Options:}
+IDW also allows users to control the neighborhood of input points used for interpolation:
+\begin{itemize}
+    \item \textbf{Variable Search Radius:} A specified number of points are used for each prediction, and the radius adjusts dynamically to include the required points. This method ensures consistency in the number of points but may result in variable neighborhood sizes depending on the point density.
+    \item \textbf{Fixed Search Radius:} The search radius is maintained at a consistent level throughout the entirety of the study area. In instances where the quantity of points contained within the specified radius falls below the established minimum threshold, the radius undergoes an expansion process until a sufficient number of points are encompassed.
+\end{itemize}
+
+\paragraph{Using Barriers:}
+Barriers, such as ridges, cliffs, or other interruptions in the landscape, can be incorporated into the IDW model to restrict the influence of points on one side of the barrier. Only sample points on the same side as the prediction location are considered, enhancing the realism of the interpolated surface in complex terrains.
+
+\paragraph{Applications and Limitations:}
+IDW is computationally efficient and effective for datasets with high sampling density and limited spatial variability. For example, Workneh et al. (2024) demonstrated that IDW performed well in dense rainfall networks but underperformed in regions with sparse gauge data \cite{workneh_comparison_2024}. Similarly, Yanto et al. (2019) observed that while IDW was acceptable for interpolating soil depth to hardpan in Java, it was less effective in capturing high topographic variability \cite{yanto_initial_2019}.
+
+However, IDW does not account for spatial autocorrelation, which can limit its accuracy in heterogeneous terrains. Unlike geostatistical methods like Ordinary Kriging, IDW lacks a probabilistic framework, making it less suitable for datasets with complex spatial patterns \cite{philip_precise_1982, watson_refinement_1985}.
+
+\paragraph{Conclusion:}
+Despite its simplicity, IDW provides a flexible framework for interpolation and allows for customization through power parameters, search radius settings, and barriers. Its effectiveness depends on the dataset characteristics and the parameter configurations used during analysis.
+
+\subsection{Recent Trends and Comparative Studies}
+
+\begin{table*}[!ht]
+\caption{Comparison of Interpolation Methods in Environmental and Geospatial Applications\label{tab:interp_methods}}
+\centering
+\begin{tabular}{|p{2.5cm}|p{3cm}|p{1.5cm}|p{1.5cm}|p{1.5cm}|p{1.5cm}|p{4cm}|}
+\hline
+\textbf{Method}                  & \textbf{Assumption}                       & \textbf{Type}             & \textbf{Local/Global} & \textbf{Exact/Inexact} & \textbf{Gradual/Abrupt} & \textbf{Limitations and Suitability}                                                                                                  \\ \hline
+Nearest Neighbors (NN)           & Nearest data point is the best predictor  & Deterministic            & Local                & \checkmark (Exact)      & \checkmark (Abrupt)     & Suitable for nominal data; \newline Limited to sampling density.                                                                    \\ \hline
+Triangulation (TIN)              & Based on surrounding triangle             & Deterministic            & Local                & \checkmark (Exact)      & \checkmark (Abrupt)     & Suitable for sparse data; \newline Tessellation depends on data distribution.                                                        \\ \hline
+Natural Neighbors (NaN)          & Based on surrounding polygons             & Deterministic            & Local                & \checkmark (Exact)      & \checkmark (Gradual)    & Effective for gridded surfaces; \newline No error assessment.                                                                        \\ \hline
+Inverse Distance Weighting (IDW) & Smooth surface assumption                 & Deterministic            & Local                & Inexact (can be exact) & \checkmark (Gradual)    & Efficient for dense data; \newline Less accurate for sparse or high variability datasets.                                            \\ \hline
+Ordinary Kriging (OK)            & Statistical stationarity assumption       & Stochastic               & Local                & \checkmark (Exact)      & \checkmark (Gradual)    & Requires variogram modeling; \newline Suitable for datasets with spatial autocorrelation.                                            \\ \hline
+Regression Models (LM)           & Independent, normally distributed data    & Stochastic               & Global               & Inexact                & \checkmark (Gradual)    & Effective for numerical modeling; \newline Errors occur with limited data or weak relationships.                                     \\ \hline
+Thin Plate Splines (TPS)         & Smoothness across the entire surface      & Stochastic               & Global               & \checkmark (Exact)      & \checkmark (Gradual)    & Useful for DEM creation; \newline Errors arise with deviations from smoothness assumptions.                                          \\ \hline
+Hybrid Methods                   & Combination of deterministic and stochastic & Variable                & Local/Global         & Variable               & Variable               & Useful for complex landscapes; \newline Performance depends on the integration of methods.                                           \\ \hline
+\end{tabular}
+\end{table*}
+
+Recent advances in spatial interpolation methods have focused on improving accuracy and adaptability across diverse environmental and geospatial applications. Comparative analyses of interpolation methodologies, including OK and IDW, have provided valuable insights regarding their distinct advantages and limitations in various contexts. \cite{li_spatial_2014, ly_geostatistical_2011, workneh_comparison_2024}.
+
+\paragraph{Geostatistical Advances:}
+Geostatistical methods, including Ordinary Kriging, have evolved significantly with the incorporation of auxiliary variables such as elevation and climatic factors. Ly et al. (2011) demonstrated the superiority of multivariate Kriging techniques over deterministic approaches for interpolating rainfall in Belgium. Their results highlighted that integrating multiple variogram models could enhance performance in capturing spatial variability \cite{ly_geostatistical_2011}. Similarly, studies in Ethiopia emphasized the adaptability of Kriging in mountainous and heterogeneous regions, where orographic influences are dominant \cite{workneh_comparison_2024}.
+
+\paragraph{Performance of Deterministic Methods:}
+Deterministic methods like IDW remain popular for their simplicity and computational efficiency. AbdelRahman et al. (2021) found that IDW outperformed Kriging for mapping soil properties in Egypt, particularly in areas with sparse sampling \cite{abdelrahman_deciphering_2021}. However, its reliance on parameter tuning (e.g., power value) often limits its applicability in heterogeneous terrains \cite{li_review_2011}.
+
+\paragraph{Hybrid and Novel Approaches:}
+Recent trends also highlight the development of hybrid approaches combining deterministic and geostatistical methods. For instance, Chaplot et al. (2006) explored the integration of Kriging with radial basis functions to improve digital elevation models across variable landscapes \cite{chaplot_accuracy_2006}. Hybrid methods have been shown to balance the strengths of both approaches, yielding higher accuracy in complex environments.
+
+\paragraph{Sector-Specific Applications:}
+In agriculture, Nungula et al. (2024) utilized IDW to produce soil fertility maps in Tanzania, demonstrating the importance of site-specific management strategies \cite{nungula_optimizing_2024}. Similarly, Daniyal et al. (2023) employed both Kriging and IDW for mapping geotechnical properties in Lahore, Pakistan, finding IDW more effective in capturing spatial patterns of soil properties \cite{daniyal_gis-based_2023}.
+
+\paragraph{Future Directions:}
+Emerging research focuses on integrating machine learning with traditional interpolation methods to address limitations such as sampling density and data heterogeneity. The incorporation of citizen science data, as seen in programs like VegeSafe and DustSafe, further expands the scope of spatial interpolation by enabling large-scale, participatory data collection \cite{isley_bringing_2022}. This democratization of geospatial analysis is expected to play a critical role in addressing global challenges, including climate change and urban planning.
+
+In summary, comparative studies and advancements in spatial interpolation methods underscore the need for context-specific approaches. The choice of method should consider data characteristics, spatial variability, and application objectives to ensure reliable and meaningful results.
+
+
+\section{Data Structures and Types} \label{data} 
+\subsection{Spatial Data Formats and Properties} 
+Spatial data can be classified into two primary formats: vector and raster. Vector data represents discrete features such as points, lines, and polygons, suitable for mapping boundaries, networks, and specific locations. Raster data, on the other hand, consists of a grid of cells, each assigned a value corresponding to continuous phenomena like elevation, temperature, or precipitation. Commonly used vector formats include Shapefiles (.shp), GeoJSON, and KML, while raster formats include GeoTIFF, ASCII grids, and NetCDF. The choice of format depends on the nature of the analysis, storage requirements, and software compatibility. Additionally, spatial data properties such as projection, coordinate system, resolution, and scale significantly influence analysis accuracy and visualization outcomes \cite{burrough_gis_2001, ly_geostatistical_2011}.
+
+\subsection{Data Quality and Pre-processing} 
+The accuracy and reliability of spatial analysis depend heavily on the quality of the input data. Key pre-processing steps include:
+
+\begin{itemize}
+    \item \textbf{Data Cleaning:} Removing duplicates, correcting errors, and ensuring logical consistency in attribute values.
+    \item \textbf{Projection and Transformation:} Converting datasets into a common coordinate system to ensure spatial alignment.
+    \item \textbf{Spatial Interpolation:} Filling missing data values using methods such as kriging or IDW for continuous datasets.
+    \item \textbf{Resampling and Reclassification:} Adjusting raster resolution or grouping attribute values into meaningful categories.
+    \item \textbf{Normalization:} Standardizing data ranges or scaling to remove biases due to varying measurement units or data collection methods.
+\end{itemize}
+
+Effective pre-processing minimizes errors and improves the robustness of the resulting spatial models and interpretations \cite{workneh_comparison_2024, li_spatial_2014, noauthor_evaluation_2011}.
+
+\section{Methodological Design} \label{method}
+
+This section outlines the methodology adopted for comparing Ordinary Kriging (OK) and Inverse Distance Weighting (IDW) in spatial interpolation. The process encompasses data preparation, variogram analysis, interpolation procedures, and validation strategies.
+
+\subsection{Overview of the Workflow}
+The study employs the following workflow:
+\begin{enumerate}
+    \item \textbf{Data Collection and Preprocessing:}
+    \begin{itemize}
+        \item A geospatial dataset, representing a continuous variable, is collected and cleaned to ensure uniformity in projections and coordinate systems \cite{li_review_2011, alganci_comparing_2017}.
+    \end{itemize}
+    \item \textbf{Exploratory Data Analysis (EDA):}
+    \begin{itemize}
+        \item Basic statistical summaries and spatial patterns are examined to identify trends, outliers, or anisotropic behaviors \cite{burrough_gis_2001, ly_geostatistical_2011}.
+    \end{itemize}
+    \item \textbf{Variogram Construction:}
+    \begin{itemize}
+        \item Semivariograms are calculated to model spatial dependence and select suitable theoretical models for OK \cite{chaplot_accuracy_2006, ly_geostatistical_2011}.
+    \end{itemize}
+    \item \textbf{Interpolation Implementation:}
+    \begin{itemize}
+        \item Spatial predictions are carried out using both OK and IDW methods, with parameters tuned based on data characteristics.
+    \end{itemize}
+    \item \textbf{Validation:}
+    \begin{itemize}
+        \item Cross-validation techniques are applied to assess model accuracy and compare results \cite{li_spatial_2014, workneh_comparison_2024}.
+    \end{itemize}
+\end{enumerate}
+
+\subsection{Variogram Analysis}
+A semivariogram quantifies the spatial dependence of the data and is crucial for OK. The following steps are performed:
+\begin{enumerate}
+    \item \textbf{Empirical Semivariogram Calculation:}
+    \begin{itemize}
+        \item Spatial lags are analyzed to calculate semivariance for paired observations at varying distances \cite{li_review_2011, ly_geostatistical_2011}.
+    \end{itemize}
+    \item \textbf{Model Fitting:}
+    \begin{itemize}
+        \item Theoretical models such as spherical, exponential, or Gaussian are fitted to the empirical semivariogram using least squares or weighted least squares techniques \cite{chaplot_accuracy_2006, ly_geostatistical_2011}.
+    \end{itemize}
+    \item \textbf{Parameter Estimation:}
+    \begin{itemize}
+        \item Key parameters, including nugget, sill, and range, are estimated to describe spatial correlation and guide interpolation \cite{abdelrahman_deciphering_2021}.
+    \end{itemize}
+\end{enumerate}
+
+\subsection{Interpolating Surfaces}
+The interpolation methods, Ordinary Kriging and Inverse Distance Weighting, are applied as follows:
+\begin{enumerate}
+    \item \textbf{Ordinary Kriging (OK):}
+    \begin{itemize}
+        \item Using the fitted variogram model, OK estimates unsampled values by weighting neighboring observations based on their spatial dependence \cite{ly_geostatistical_2011, burrough_gis_2001}.
+    \end{itemize}
+    \item \textbf{Inverse Distance Weighting (IDW):}
+    \begin{itemize}
+        \item IDW assigns weights inversely proportional to the distance between sampled and unsampled points, with the power parameter controlling the influence of nearby points \cite{daniyal_gis-based_2023, alganci_comparing_2017}.
+    \end{itemize}
+\end{enumerate}
+
+\subsection{Validation Strategies}
+To assess the accuracy and reliability of the interpolated surfaces, the following validation strategies are employed:
+\begin{enumerate}
+    \item \textbf{Cross-Validation:}
+    \begin{itemize}
+        \item A leave-one-out approach is used to compare predicted values with observed data points, calculating metrics such as Mean Absolute Error (MAE) and Root Mean Square Error (RMSE) \cite{chaplot_accuracy_2006, li_review_2011}.
+    \end{itemize}
+    \item \textbf{Error Distribution Analysis:}
+    \begin{itemize}
+        \item Residuals are analyzed to identify any spatial bias or patterns in the interpolation errors \cite{ly_geostatistical_2011, abdelrahman_deciphering_2021}.
+    \end{itemize}
+    \item \textbf{Comparison of Methods:}
+    \begin{itemize}
+        \item Performance metrics from both OK and IDW are compared to evaluate their suitability for the given dataset \cite{li_review_2011, li_spatial_2014}.
+    \end{itemize}
+\end{enumerate}
+
+
+\section{Application and Results} \label{result}
+
+\subsection{Study Area and Data Sources}
+
+The study area encompasses Hungary, a country located in Central Europe. This region was selected due to the availability of comprehensive soil data from the World Soil Information Service (WoSIS) dataset, providing a robust basis for geostatistical analysis. The geographic coordinates and soil properties of the study area were verified and sourced from the WoSIS dataset, ensuring high-quality, standardized data for spatial interpolation studies. The spatial extent of the study area, when projected to the Hungarian EOV coordinate system (EPSG:23700), spans approximately 494 km in the east-west direction and 311 km in the north-south direction, covering the entire territory of Hungary.
+
+The data utilized in this study originate from the WoSIS latest snapshot, a dynamic dataset containing the most recent complement of quality-assessed and standardized soil data. This comprehensive dataset includes over 228,000 profiles from 217,000 geo-referenced sites across 174 countries. Specifically, the dataset contains detailed soil profile information, such as soil properties, sampling depths, and analytical procedures, all standardized for global applicability. The data's high quality and positional accuracy make it ideal for applications in geostatistical interpolation.
+
+In the context of this research, the WoSIS dataset provides detailed soil measurements for Hungary, specifically focusing on pH in KCl solution. This variable represents a measure of the acidity or alkalinity in soils, defined as the negative logarithm (base 10) of the activity of hydronium ions (H+) in a KCl solution, as specified in the analytical method descriptions. The raw dataset contained 5,234 rows from 1,319 unique profiles, with 1,241 unique locations. After filtering to include only surface layer measurements (upper depth = 0 cm) and removing duplicates and missing values, the final dataset consisted of 1,139 unique sampling locations. The selection of Hungary ensures a balanced representation of soil variability with well-distributed sampling points across the country, enabling the application of Ordinary Kriging (OK) and Inverse Distance Weighting (IDW) to interpolate soil pH values across the study area.
+
+\subsection{Implementation Details}
+
+The interpolation of soil pH values for Hungary was performed using Python, utilizing open-source geostatistical libraries. The analysis was conducted in a Jupyter notebook environment, ensuring reproducibility and transparency of the workflow. All code, data, and results are available in a GitHub repository: \url{https://github.com/mertturunc/GIT-514E-Homework-2025}. The workflow followed these key steps:
+
+\begin{enumerate}
+    \item \textbf{Data Integration and Preprocessing:}
+    \begin{itemize}
+        \item The WoSIS dataset (hungary\_phkc.csv) was loaded using pandas, containing pH measurements in KCl solution with associated geographic coordinates.
+        \item Surface layer data (upper depth = 0 cm) was extracted to ensure consistency, as multiple soil layers exist for each profile location.
+        \item Data points were clipped to Hungary's administrative boundaries using a GeoJSON boundary file to ensure all analysis and visualizations are constrained to the study area.
+        \item The dataset was converted to a GeoDataFrame and reprojected from WGS84 (EPSG:4326) to the Hungarian coordinate system (HD72/EOV, EPSG:23700) for improved spatial accuracy. The EOV coordinate system uses meters as units, which is essential for accurate variogram calculations.
+    \end{itemize}
+
+    \begin{figure}[h]
+        \centering
+        \includegraphics[width=\linewidth]{figures/study-area.png}
+        \caption{Study area map showing the spatial distribution of sampling points in Hungary, with country boundaries displayed.}
+        \label{fig:study_area_map}
+    \end{figure}
+
+    \item \textbf{Exploratory Data Analysis (EDA):}
+    \begin{itemize}
+        \item Summary statistics and visualizations, such as histograms and box plots, were generated using matplotlib and seaborn to analyze the distribution of pH values.
+        \item Spatial pattern analysis was conducted by examining correlations between pH values and geographic coordinates (longitude and latitude).
+        \item Scatter plots were created to evaluate the relationship between observed values and predictions during validation, as shown in Figure~\ref{fig:scatter}.
+    \end{itemize}
+
+    \begin{figure}[h]
+        \centering
+        \includegraphics[width=\linewidth]{figures/histogram.png}
+        \caption{Histogram and box plot showing the distribution of pH values in KCl solution for the study area.}
+        \label{fig:eda_histogram}
+    \end{figure}
+
+    \begin{figure}[h]
+        \centering
+        \includegraphics[width=\linewidth]{figures/eda_scatter.png}
+        \caption{Spatial pattern analysis showing the relationship between pH values and geographic coordinates (longitude and latitude).}
+        \label{fig:eda_scatter}
+    \end{figure}
+
+    \item \textbf{Variogram Modeling:}
+    \begin{itemize}
+        \item Experimental semivariograms were calculated manually using numpy and scipy, computing pairwise distances and semivariances from the EOV coordinates (in meters).
+        \item The semivariogram was calculated using lag bins, with the maximum lag distance determined by the median of all pairwise distances to ensure adequate data coverage in each bin.
+        \item Theoretical models, including spherical and Gaussian, were fitted to the experimental semivariogram using scipy's curve fitting optimization (least squares method).
+        \item Variogram parameters (nugget, sill, and range) were estimated and the range was converted from meters to degrees for compatibility with the pykrige library, which requires geographic coordinates.
+    \end{itemize}
+
+    \begin{figure}[h]
+        \centering
+        \includegraphics[width=\linewidth]{figures/semivariogram.png}
+        \caption{Semivariogram for pH values with fitted spherical and Gaussian models. The variogram was calculated using Hungarian EOV coordinates (meters).}
+        \label{fig:variogram}
+    \end{figure}
+
+    \item \textbf{Interpolation Techniques:}
+    \begin{itemize}
+        \item \textbf{Ordinary Kriging (OK):} Implemented using the pykrige library, the fitted variogram models (spherical) were applied to perform geostatistical interpolation. A prediction grid was created covering the study area, and interpolation was performed at each grid point. The resulting prediction surfaces and kriging variance maps were generated, with values outside Hungary's boundaries masked for visualization.
+        \item \textbf{Inverse Distance Weighting (IDW):} A custom IDW interpolation function was implemented in Python, testing power parameters of 1, 2, and 3 to evaluate the impact of distance decay on prediction accuracy. The interpolation was performed on the same prediction grid as OK, and results were similarly masked to Hungary's boundaries.
+    \end{itemize}
+
+    \begin{figure}[h]
+        \centering
+        \includegraphics[width=\linewidth]{figures/prediction-surface.png}
+        \caption{Prediction surface and kriging variance generated using Ordinary Kriging (OK) for pH values in KCl solution, with input points overlaid and clipped to Hungary boundaries.}
+        \label{fig:ok_surface}
+    \end{figure}
+
+    \begin{figure}[h]
+        \centering
+        \includegraphics[width=\linewidth]{figures/prediction-surface-ok-raster-only.png}
+        \caption{Prediction surface and kriging variance generated using Ordinary Kriging (OK) for pH values in KCl solution, raster-only visualization clipped to Hungary boundaries.}
+        \label{fig:ok_surface_raster}
+    \end{figure}
+
+    \begin{figure}[h]
+        \centering
+        \includegraphics[width=\linewidth]{figures/prediction-surface-idw.png}
+        \caption{Prediction surfaces generated using Inverse Distance Weighting (IDW) with power parameters 1, 2, and 3 for pH values in KCl solution, with input points overlaid and clipped to Hungary boundaries.}
+        \label{fig:idw_surface}
+    \end{figure}
+
+    \begin{figure}[h]
+        \centering
+        \includegraphics[width=\linewidth]{figures/prediction-surface-idw-raster-only.png}
+        \caption{Prediction surfaces generated using Inverse Distance Weighting (IDW) with power parameters 1, 2, and 3 for pH values in KCl solution, raster-only visualization clipped to Hungary boundaries.}
+        \label{fig:idw_surface_raster}
+    \end{figure}
+
+    \item \textbf{Validation:}
+    \begin{itemize}
+        \item Cross-validation was conducted using a leave-one-out approach, implemented in Python. For each data point, the remaining points were used to predict the omitted point's value using both OK and IDW methods.
+        \item Performance metrics, including Root Mean Square Error (RMSE), Mean Absolute Error (MAE), and coefficient of determination (R²), were calculated for both methods.
+        \item Validation plots comparing observed and predicted values were generated using matplotlib, including scatter plots and residual analysis, as shown in Figure~\ref{fig:scatter}.
+        \item Residual distributions were analyzed to assess the bias and precision of both interpolation methods.
+    \end{itemize}
+
+    \begin{figure}[h]
+        \centering
+        \includegraphics[width=\linewidth]{figures/scatter-plot.png}
+        \caption{Scatter plots illustrating the relationship between observed pH values and predictions using Ordinary Kriging and Inverse Distance Weighting methods, with 1:1 reference lines and performance metrics.}
+        \label{fig:scatter}
+    \end{figure}
+
+    \begin{figure}[h]
+        \centering
+        \includegraphics[width=\linewidth]{figures/residual-analysis.png}
+        \caption{Residual analysis plots showing residuals versus observed values and residual distributions for both Ordinary Kriging and Inverse Distance Weighting methods.}
+        \label{fig:residual_analysis}
+    \end{figure}
+\end{enumerate}
+
+
+\subsection{Results}
+
+The results of this study are presented as follows, encompassing exploratory data analysis, semivariogram modeling, and interpolation evaluations.
+
+The histogram of pH values in KCl solution (Figure~\ref{fig:eda_histogram}) reveals the distribution characteristics of the dataset. The final dataset consists of 1,139 unique sampling locations across Hungary. The pH values exhibit substantial variability, with a mean of 6.21, a median of 6.60, and a standard deviation of 1.28. The pH range spans from 3.10 to 9.80, with a skewness of -0.51, indicating a slightly left-skewed distribution. This variability highlights the importance of geostatistical methods for capturing spatial heterogeneity in soil pH across the study area.
+
+Spatial patterns were examined by plotting pH values against longitude and latitude (Figure~\ref{fig:eda_scatter}). Weak correlations were observed, with R² values of 0.009 for longitude and 0.061 for latitude, indicating that the pH values do not exhibit significant linear variation along the geographic axes within the study area. This finding underscores the importance of geostatistical methods to capture the non-linear spatial variability present in the data.
+
+Semivariogram modeling was performed using both spherical and Gaussian models to represent the spatial structure of the pH data (Figure~\ref{fig:variogram}). The experimental semivariogram was calculated using Hungarian EOV coordinates (in meters) to ensure accurate distance measurements, with a maximum lag distance of 155,682.87 m. The fitted model parameters were estimated using least squares optimization. For the spherical model, the nugget was 0.84, the sill was 2.12, and the range was 311,365.74 m (approximately 2.81 degrees). For the Gaussian model, the nugget was 0.96, the sill was 1.92, and the range was 211,767.98 m. The spherical model was selected as the primary model for Kriging interpolation based on its fit to the experimental data. The semivariogram demonstrates spatial dependence within localized areas, with the range parameter indicating the spatial extent of meaningful autocorrelation.
+
+Interpolation techniques, Ordinary Kriging (OK) and Inverse Distance Weighting (IDW), were applied to predict unsampled locations across Hungary. A prediction grid of 100×100 points (10,000 total points) was created, with 4,105 grid points falling within Hungary's administrative boundaries. OK prediction surfaces showed pH values ranging from 4.45 to 8.01, with kriging variance ranging from 0.91 to 2.00, providing uncertainty estimates for each prediction. IDW interpolation was performed with power parameters of 1, 2, and 3, resulting in predicted pH ranges of 5.08--7.05, 3.38--8.60, and 3.21--9.55, respectively. Prediction surfaces were generated for both methods, with results clipped to Hungary's administrative boundaries (Figures~\ref{fig:ok_surface}, \ref{fig:ok_surface_raster}, \ref{fig:idw_surface}, and \ref{fig:idw_surface_raster}). Cross-validation was conducted using the leave-one-out method to evaluate the accuracy of these methods. Performance metrics were calculated for both OK and IDW: OK achieved an RMSE of 0.93, MAE of 0.72, and R² of 0.469, while IDW (power=2) achieved an RMSE of 0.94, MAE of 0.73, and R² of 0.456. The results demonstrate that OK provides slightly better predictions by leveraging spatial autocorrelation through the variogram model, while IDW offers a simpler alternative with comparable performance. 
+
+The cross-validation results show that OK slightly outperformed IDW, with a lower RMSE (0.93 vs. 0.94) and higher R² (0.469 vs. 0.456). The mean residuals were 0.000 for OK and -0.003 for IDW, indicating minimal bias in both methods. The standard deviation of residuals was 0.93 for OK and 0.94 for IDW, demonstrating similar precision. IDW, while simpler, demonstrated comparable accuracy, with the trade-off between computational efficiency and prediction accuracy being minimal in this case. This emphasizes the importance of selecting the appropriate interpolation method based on data characteristics, spatial variability, and the need for uncertainty quantification.
+
+In conclusion, OK slightly outperformed IDW in terms of prediction accuracy, attributed to its ability to incorporate spatial dependence explicitly through the variogram model. However, IDW remains a viable option for applications requiring lower computational overhead, as the performance difference was marginal in this study.
+
+\subsection{Discussion on Findings}
+
+The findings of this study offer critical insights into the comparative performance and applicability of Ordinary Kriging (OK) and Inverse Distance Weighting (IDW) for spatial interpolation of soil properties. The discussion presented here synthesizes the observed results and situates them within the broader context of geostatistical and deterministic interpolation methodologies.
+
+The exploratory data analysis revealed a considerable degree of variability in pH values in KCl solution, as indicated by the distribution characteristics shown in Figure~\ref{fig:eda_histogram}. This variability highlights the inherent complexity of spatial datasets and the necessity of utilizing interpolation methods that can adequately account for spatial heterogeneity. The weak correlation between pH values and geographic coordinates (Figure~\ref{fig:eda_scatter}) underscores the absence of a clear linear spatial gradient, further justifying the use of geostatistical approaches capable of capturing non-linear spatial structures.
+
+The semivariogram analysis provided robust evidence of spatial autocorrelation, with the spherical model yielding a well-fitted representation of the data's spatial dependence structure. The estimated nugget effect (0.84) suggests the presence of small-scale variability or potential measurement error, while the sill (2.12) represents the total variance in the data. The range parameter (311,365.74 m or approximately 2.81 degrees) delineates the spatial extent of meaningful autocorrelation, indicating that pH values are spatially correlated up to approximately 311 km. These parameters underpin the efficacy of Kriging as a geostatistical tool, reinforcing its capacity to incorporate both global trends and localized spatial patterns.
+
+The results of cross-validation revealed that OK slightly outperformed IDW in terms of prediction accuracy, with RMSE values of 0.93 and 0.94, respectively. The R² values of 0.469 for OK and 0.456 for IDW indicate that both methods explain approximately 47\% and 46\% of the variance in the data, respectively. The superior performance of OK, though marginal, is attributable to its ability to leverage spatial autocorrelation through the variogram model, resulting in predictions that are not only accurate but also statistically grounded with uncertainty estimates. This finding aligns with existing literature, which has repeatedly highlighted the advantages of Kriging for datasets characterized by spatial heterogeneity and uneven sampling density.
+
+While IDW demonstrated lower predictive accuracy compared to OK, it remains a viable alternative in contexts where simplicity and computational efficiency are prioritized. IDW's reliance on a distance decay parameter makes it particularly sensitive to data density and spatial variability. In areas with dense sampling, IDW can provide satisfactory results; however, its performance is limited in heterogeneous landscapes where spatial autocorrelation plays a dominant role.
+
+The comparative evaluation underscores the importance of selecting interpolation methods based on the specific characteristics of the dataset and the objectives of the analysis. While OK is more computationally intensive and requires variogram modeling, its ability to deliver precise and reliable predictions makes it particularly suitable for applications requiring high accuracy. Conversely, IDW offers an efficient and straightforward approach, albeit with limitations in handling complex spatial structures.
+
+Overall, this study highlights the need for a nuanced approach to spatial interpolation, wherein methodological choices are informed by both the characteristics of the dataset and the intended application. Future research may focus on integrating hybrid techniques or machine learning approaches to further enhance the predictive capability of spatial interpolation models in geostatistics and environmental sciences.
+
+
+\section{Conclusions} \label{conclusion}
+This research compared Ordinary Kriging and Inverse Distance Weighting, two prominent techniques for geostatistical interpolation. Both methodologies prove effective in estimating unsampled values through spatial relationships, although each possesses unique advantages and drawbacks. Ordinary Kriging utilizes spatial autocorrelation to deliver statistically robust predictions, making it appropriate for data exhibiting clear variogram structures. Conversely, IDW provides simplicity and computational efficiency, enabling swift analysis with minimal assumptions.
+
+When the prerequisites for spatial continuity are satisfied, Kriging frequently produces more reliable and precise outcomes, whereas IDW can function as a viable alternative when time or resources are limited. This study demonstrates that neither technique consistently surpasses the other; the choice of an optimal method is contingent upon the particular attributes of the data and the goals of the analysis. Future research may amalgamate diverse methodologies and employ sophisticated machine learning techniques to enhance predictive surfaces, facilitating a more thorough comprehension of spatial phenomena across multiple domains, including environmental studies, agriculture, and geotechnical planning.
+
+All code, data, and analysis results from this study are available in a GitHub repository, ensuring reproducibility and transparency: \url{https://github.com/mertturunc/GIT-514E-Homework-2025}. The repository includes the complete Jupyter notebook with all analysis steps, the WoSIS dataset used, generated figures, and output files.
+
+
+\begin{citation}{1}
+
+\bibliographystyle{IEEEtran}  % Use IEEEtran style for references
+\bibliography{cite}     
+\end{citation}
+
+
+\end{document}

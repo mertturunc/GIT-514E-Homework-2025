@@ -1,0 +1,3 @@
+Method,RMSE,MAE,R²,Mean Residual,Std Residual
+Ordinary Kriging (OK),0.93,0.72,0.469,0.000,0.93
+Inverse Distance Weighting (IDW),0.94,0.73,0.456,-0.003,0.94
